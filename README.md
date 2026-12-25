@@ -65,6 +65,7 @@ Controle local das placas Redgtech via Home Assistant, sem depender de nuvem ou 
                 ├── coordinator.py
                 ├── sensor.py
                 ├── switch.py
+                ├── button.py
                 └── const.py
         ```
 
@@ -113,8 +114,8 @@ Para cada placa, informe:
 
 ```
 Nome da Placa: Casa Principal
-IP Primário: 192.168.31.155
-IP Secundário: 192.168.31.169 (opcional)
+IP Primário: 192.168.1.100
+IP Secundário: 192.168.1.150 (opcional)
 Número de Canais: 16
 ```
 
@@ -168,23 +169,28 @@ Cada placa cria um sensor que mostra:
 
 ## 🔧 Funcionalidades Avançadas
 
-### Failover Automático (IP Primário + Secundário)
+### Failover Automático (IP do cabo + IP do Wi-Fi)
 
-Se você configurou **IP Secundário** (WiFi), a integração:
+Com o **IP Secundário** configurado, a integração confere a placa a cada 60 segundos:
 
-1. ✅ Tenta sempre o **IP Primário** (cabeado) primeiro
-2. ⚠️ Se falhar 2x seguidas, tenta o **IP Secundário** (WiFi)
-3. 🔄 Detecta que está no WiFi e envia comando `restart` automaticamente
-4. ⏱️ Aguarda ~1 minuto para a placa voltar ao IP cabeado
-5. ✅ Volta ao funcionamento normal
+1. Tenta sempre o **IP primário** (cabo)
+2. Se ele falhar, usa o **IP secundário** (Wi-Fi) na mesma hora
+3. Na segunda falha seguida, envia `?restart` pelo Wi-Fi, **uma vez por queda** (e no máximo a cada 10 minutos). Pelo manual da placa, os canais continuam acionados
+4. Quando o cabo volta a responder, tudo volta ao normal
 
-**Logs Indicativos**:
+A troca de IP pode levar cerca de 1 a 2 minutos para aparecer. O Wi-Fi da placa precisa estar conectado (`station` = `1` no retorno de `http://IP_DA_PLACA/L`).
 
-```
-⚠️ placa_sala está no IP secundário (WiFi) 192.168.31.169
-🔄 Auto-recovery: enviando restart para placa_sala voltar ao IP primário (cabo)
-✅ placa_sala voltou para IP primário 192.168.31.155
-```
+### Quando a placa trava nos dois IPs
+
+Se a placa travar de vez, nenhum comando chega nela e só cortar a energia resolve. Com um Sonoff ou tomada inteligente na alimentação, use a automação de exemplo em [`exemplos/religar_placa_travada.yaml`](exemplos/religar_placa_travada.yaml): depois de 5 minutos sem resposta, ela desliga por 5 segundos, religa e avisa no celular. Ative a memória da placa para os canais voltarem como estavam.
+
+Para controlar o Sonoff pelo Home Assistant, uma opção é a integração [SonoffLAN](https://github.com/AlexxIT/SonoffLAN).
+
+### Botão de reinício pela tomada (opcional)
+
+`button.py` cria um botão para as placas com "2" no nome. Edite `self._sonoff_entity` com o switch que alimenta a sua placa.
+
+---
 
 ### Estado Otimista
 

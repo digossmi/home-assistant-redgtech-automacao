@@ -1,0 +1,49 @@
+# Religar a placa pela energia quando ela trava nos dois IPs (cabo e Wi-Fi).
+# Precisa de um Sonoff/tomada inteligente na alimentacao da placa, que NAO seja
+# controlado pela propria placa. Troque os tres valores abaixo e o notify.
+alias: "Placa Redgtech travada: religar pela tomada"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: sensor.placa_1_estado_placa_1   # sensor de estado da placa
+    from: "true"        # so age se a placa estava online antes
+    to: unavailable
+    for:
+      minutes: 5
+variables:
+  sonoff: switch.sonoff_da_placa               # o que alimenta a placa
+  placa: Placa 1
+conditions:
+  - condition: template
+    value_template: "{{ is_state(sonoff, 'on') }}"
+actions:
+  - action: notify.mobile_app_seu_celular
+    data:
+      title: "{{ placa }} travada"
+      message: "Vou desligar por 5 segundos e religar. Se as luzes apagarem, foi este reinicio."
+  - action: switch.turn_off
+    target:
+      entity_id: "{{ sonoff }}"
+  - delay:
+      seconds: 5
+  - repeat:
+      sequence:
+        - action: switch.turn_on
+          target:
+            entity_id: "{{ sonoff }}"
+          continue_on_error: true
+        - delay:
+            seconds: 10
+      until:
+        - condition: template
+          value_template: "{{ is_state(sonoff, 'on') or repeat.index >= 30 }}"
+  - delay:
+      minutes: 3
+  - if:
+      - condition: template
+        value_template: "{{ not is_state(sonoff, 'on') }}"
+    then:
+      - action: notify.mobile_app_seu_celular
+        data:
+          title: "{{ placa }} ficou desligada"
+          message: "Nao consegui religar. Ligue pelo aplicativo."
